@@ -14,13 +14,13 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, query } from "firebase/firestore";
 import { db } from "../../../firebase";
-import { CodeCard } from "./CodeCard";
+import { CodeCard, type CodeStateProps } from "./CodeCard";
 import classes from './CodeCard.module.css'
 import { ColorPicker } from "../utility";
 
 export function SavedCodesCard () {
     const [ search, setSearch ] = useSearchStore((state) => [state.search, state.setSearch])
-    const [ codes, setCodes ] = useState<Array<any>>([])
+    const [snapshot, setSnapshot] = useState<{ uid: string; codes: CodeStateProps[] }>()
     const uid = useAuthStore((state) => state.uid)
 
     const loggedIn = useAuthStore((state) => state.isLogged)
@@ -33,14 +33,14 @@ export function SavedCodesCard () {
         const unsubscribe = onSnapshot(
             q,
             (qSnap) => {
-                const newCodes: Array<any> = []
+                const newCodes: CodeStateProps[] = []
                 qSnap.forEach((newCode) => {
                     newCodes.push({
-                        ...newCode.data(),
+                        ...newCode.data() as Omit<CodeStateProps, "id">,
                         id: newCode.id
                     })
                 })
-                setCodes(newCodes)
+                setSnapshot({ uid, codes: newCodes })
             }
         )
 
@@ -48,14 +48,14 @@ export function SavedCodesCard () {
     },[uid])
 
     const searchedCodes = useMemo(() => {
-        let filteredCodes = codes
+        let filteredCodes = snapshot?.uid === uid ? snapshot.codes : []
         if (current != '') {
             filteredCodes = filteredCodes.filter(code => code.color == current)
         } else if (search != '') {
             filteredCodes = filteredCodes.filter(code => code.name.toLowerCase().startsWith(search.toLowerCase()))
         }
         return filteredCodes
-    },[current, codes, search])
+    },[current, snapshot, search, uid])
 
     return(
         <Card
@@ -90,7 +90,8 @@ export function SavedCodesCard () {
                         current={current}
                         setCurrent={setCurrent}
                         />
-                    <Accordion 
+                    <Accordion
+                        key={uid}
                         w="100%" 
                         radius="md"
                         classNames={classes}

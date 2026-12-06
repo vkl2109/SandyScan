@@ -27,85 +27,82 @@ export function ScannerModal({ opened, close }: ScannerModalProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     const [ zoom, setZoom ] = useState(1);
-    const [stream, setStream] = useState<MediaStream | null>(null);
-    const [qrScanner, setQrScanner] = useState<Html5Qrcode | null>(null);
-
-    const setLink = useQRStore((state) => state.setLink)
+    const setLink = useQRStore((state) => state.setLink);
+    const closeRef = useRef(close);
 
     useEffect(() => {
-        const getVideo = async () => {
+        closeRef.current = close;
+    }, [close]);
+
+    useEffect(() => {
+        if (!opened) return;
+
+        let active = true;
+        let stream: MediaStream | undefined;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (!video || !canvas) return;
+
+        const start = async () => {
             try {
                 const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-                setStream(mediaStream);
-
-                if (videoRef.current) {
-                    videoRef.current.srcObject = mediaStream;
+                if (!active) {
+                    mediaStream.getTracks().forEach((track) => track.stop());
+                    return;
                 }
-
+                stream = mediaStream;
+                video.srcObject = stream;
                 const scanner = new Html5Qrcode("qr-reader");
-                setQrScanner(scanner);
-            } catch (err) {
-                console.error("Error accessing the camera: ", err);
+
+                const scan = async () => {
+                    if (!active) return;
+                    if (video.videoWidth && video.videoHeight) {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        const context = canvas.getContext('2d');
+                        if (context) {
+                            context.drawImage(video, 0, 0);
+                            const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg'));
+                            if (active && blob) {
+                                try {
+                                    const file = new File([blob], "frame.jpg", { type: blob.type });
+                                    const result: Html5QrcodeResult = await scanner.scanFileV2(file, false);
+                                    if (active) {
+                                        stream?.getTracks().forEach((track) => track.stop());
+                                        setLink(result.decodedText);
+                                        closeRef.current();
+                                    }
+                                    return;
+                                } catch {
+                                    // A frame may contain no readable QR code.
+                                }
+                            }
+                        }
+                    }
+                    if (active) timer = setTimeout(scan, 100);
+                };
+
+                timer = setTimeout(scan, 100);
+            } catch (error) {
+                stream?.getTracks().forEach((track) => track.stop());
+                if (active) console.error("Error starting the camera scanner", error);
             }
         };
 
-        if (opened) {
-            getVideo();
-        }
-        else {
-            if (stream) {
-                stream.getTracks().forEach((track: { stop: () => any; }) => track.stop());
-                setStream(null);
-            }
-        }
-    }, [opened]);
+        void start();
 
-    useEffect(() => {
-        const interval = setInterval(() => {
-          captureAndScan();
-        }, 100);
-    
-        return () => clearInterval(interval);
-    }, [qrScanner]);
-
-    const captureAndScan = async () => {
-        if (!qrScanner) return;
-    
-        const canvas = canvasRef.current;
-        const video = videoRef.current;
-    
-        if (canvas && video) {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            const context = canvas.getContext('2d');
-            if (context) {
-                context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        
-                canvas.toBlob(async (blob) => {
-                    if (blob) {
-                        try {
-                            const file : File = new File([blob], "temp", {
-                                type: blob.type,
-                                lastModified: Date.now()
-                            });
-                            const result: Html5QrcodeResult = await qrScanner.scanFileV2(file, false);
-                            console.log(result);
-                            setLink(result.decodedText)
-                            if (stream) {
-                                stream.getTracks().forEach((track: { stop: () => any; }) => track.stop());
-                                setStream(null);
-                            }
-                            close();
-                        } catch (err) {
-                        }
-                    }
-                }, 'image/jpeg');
-            }
-        }
-    };
+        return () => {
+            active = false;
+            clearTimeout(timer);
+            stream?.getTracks().forEach((track) => track.stop());
+            video.srcObject = null;
+        };
+    }, [opened, setLink]);
 
     return(
         <Modal.Root
+            keepMounted
             opened={opened}
             onClose={close}
             fullScreen
@@ -178,7 +175,8 @@ export function ScannerModal({ opened, close }: ScannerModalProps) {
                     </ActionIcon>
                     <video 
                         ref={videoRef} 
-                        autoPlay 
+                        autoPlay
+                        playsInline
                         style={{
                             height:'100%',
                             transform: `scale(${zoom})`

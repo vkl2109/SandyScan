@@ -13,8 +13,7 @@ export function AuthModal () {
         try {
             await signInWithPopup(auth, provider)
             close()
-        } catch (e) {
-            console.log(e)
+        } catch {
             notifications.show({
                 title: 'Error',
                 message: 'Please Try Again'

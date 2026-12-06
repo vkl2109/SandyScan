@@ -14,7 +14,6 @@ import { notifications } from '@mantine/notifications';
 import { useAuthStore, useQRStore } from "../../zustand";
 import QRCode from "react-qr-code";
 import { IconCheck, IconCopy, IconTrash } from "@tabler/icons-react";
-import { v4 as uuidv4 } from 'uuid';
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "../../../firebase";
 import { ColorPicker } from "../utility";
@@ -41,8 +40,7 @@ export function QRFormCard () {
         if (addingQRCode) return
         try {
             setAddingQRCode(true)
-            console.log(values)
-            const newCodeID = uuidv4()
+            const newCodeID = crypto.randomUUID()
             await setDoc(doc(db, 'users', uid, 'codes', newCodeID), {
                 name: values.name,
                 notes: values.notes,

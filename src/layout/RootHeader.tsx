@@ -32,7 +32,6 @@ export function RootHeader () {
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, (user) => {
             if (user) {
-                console.log(user)
                 setAuth({
                     name: user?.displayName || '',
                     img: user?.photoURL || '',
@@ -50,7 +49,7 @@ export function RootHeader () {
         })
 
         return () => unsubscribe()
-    },[])
+    },[setAuth])
 
     const handleSignOut = async () => {
         try {

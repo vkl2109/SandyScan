@@ -27,7 +27,16 @@ import {
 } from "../utility";
 import { useEffect, useState } from "react";
 
-interface CodeStateProps {
+function parseWebUrl(value: string) {
+    try {
+        const url = new URL(value);
+        if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
+    } catch {
+        // QR content can be plain text.
+    }
+}
+
+export interface CodeStateProps {
     id: string;
     color: ColorType;
     name: string;
@@ -47,6 +56,8 @@ export function CodeCard ({
     const [openedEdit, { open: openEdit, close: closeEdit }] = useDisclosure(false)
     const [openedViewCode, { open: openViewCode, close: closeViewCode }] = useDisclosure(false)
     const [openedDelete, { open: openDelete, close: closeDelete }] = useDisclosure(false)
+
+    const url = parseWebUrl(code.link);
 
     const [ opened, setOpened ] = useState(false)
 
@@ -106,22 +117,24 @@ export function CodeCard ({
                             </Button>
                         )}
                         </CopyButton>
-                        <Anchor
-                            href={code.link}
-                            target="_blank"
-                            w="45%"
-                            >
-                            <Button
-                                size="sm"
-                                radius="xl"
-                                fullWidth
-                                variant="outline"
-                                rightSection={<IconExternalLink size={15} />}
-
+                        {url && (
+                            <Anchor
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                w="45%"
                                 >
-                                Open
-                            </Button>
-                        </Anchor>
+                                <Button
+                                    size="sm"
+                                    radius="xl"
+                                    fullWidth
+                                    variant="outline"
+                                    rightSection={<IconExternalLink size={15} />}
+                                    >
+                                    Open
+                                </Button>
+                            </Anchor>
+                        )}
                     </Group>
                     <Divider 
                         w="100%" 
