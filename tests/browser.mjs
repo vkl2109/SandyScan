@@ -54,6 +54,8 @@ try {
     const request = route.request(),
       url = new URL(request.url());
     if (url.origin === origin) return route.continue();
+    if (url.href === "https://api.vincentkle.com/ready.txt")
+      return route.fulfill({ body: "vincentkle-api-v1", headers: { "access-control-allow-origin": "*" } });
     const headers = {
       "access-control-allow-origin": "*",
       "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
@@ -89,7 +91,7 @@ try {
         json: { documents: [{ name: "codes/" + id, fields }] },
       });
     }
-    if (!url.pathname.startsWith("/functions/v1/api/sandyscan/"))
+    if (url.origin !== "https://api.vincentkle.com" || !url.pathname.startsWith("/sandyscan/"))
       return route.abort();
     assert.equal(
       request.headers().authorization,
@@ -98,7 +100,7 @@ try {
     const key =
       request.method() +
       " " +
-      url.pathname.split("/api/")[1].replace(/\/[a-f0-9-]{36}$/, "/:id");
+      url.pathname.slice(1).replace(/\/[a-f0-9-]{36}$/, "/:id");
     if (fail)
       return route.fulfill({ headers, status: 503, json: { error: "busy" } });
     let json = rows;
