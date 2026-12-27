@@ -1,7 +1,6 @@
+import {useCodeActions} from '../../data'
 import { Button, Divider, Group, Modal, Stack, Text, Title } from "@mantine/core"
 import { notifications } from "@mantine/notifications"
-import { deleteDoc, doc } from "firebase/firestore"
-import { db } from "../../../firebase"
 import { useAuthStore } from "../../zustand"
 
 
@@ -20,16 +19,17 @@ export function DeleteModal ({
 } : DeleteModalProps) {
 
     const userUID = useAuthStore((state) => state.uid)
+    const {remove}=useCodeActions(userUID)
 
     const handleDelete = async () => {
         try {
-            await deleteDoc(doc(db, 'users', userUID, 'codes', uid))
+            await remove.mutateAsync(uid)
+            close()
             notifications.show({
                 title: 'Success',
                 message: 'Code Deleted'
             })
-        } catch (e) {
-            console.log(e)
+        } catch {
             notifications.show({
                 title: 'Error',
                 message: 'Please Try Again'

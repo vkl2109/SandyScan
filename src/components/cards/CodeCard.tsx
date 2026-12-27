@@ -22,7 +22,7 @@ import {
 } from "@tabler/icons-react"
 import { DeleteModal, EditModal, ViewCodeModal } from '../modals'
 import { 
-    ColorType,
+
     ColorMap
 } from "../utility";
 import { useEffect, useState } from "react";
@@ -36,14 +36,8 @@ function parseWebUrl(value: string) {
     }
 }
 
-export interface CodeStateProps {
-    id: string;
-    color: ColorType;
-    name: string;
-    notes: string;
-    link: string;
-}
-
+export type {Code as CodeStateProps} from '../../data'
+import type {Code as CodeStateProps} from '../../data'
 interface CodeCardState {
     code: CodeStateProps;
     k: number;
@@ -160,14 +154,14 @@ export function CodeCard ({
                             >
                             <ActionIcon
                                 variant="transparent"
-                                onClick={openEdit}
+                                aria-label="Edit code" onClick={openEdit}
                                 >
                                 <IconPencil />
                             </ActionIcon>
                             <ActionIcon
                                 c="red"
                                 variant="transparent"
-                                onClick={openDelete}
+                                aria-label="Delete code" onClick={openDelete}
                                 >
                                 <IconTrash />
                             </ActionIcon>

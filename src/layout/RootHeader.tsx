@@ -1,3 +1,6 @@
+import { db } from '../auth'
+import { useQueryClient } from '@tanstack/react-query'
+import { useQRStore } from '../zustand'
 import {
     Group,
     Image,
@@ -15,8 +18,6 @@ import { useViewportSize } from '@mantine/hooks';
 import { useEffect, useMemo } from 'react';
 import { useAuthStore, useOpenAuthStore } from '../zustand';
 import { AuthModal } from '../components';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { auth } from '../../firebase';
 import { notifications } from '@mantine/notifications';
 
 export function RootHeader () {
@@ -29,33 +30,25 @@ export function RootHeader () {
     const [name, img, isLoggedIn, setAuth] = useAuthStore((state) => [state.name, state.img, state.isLogged, state.setAuth])
     const openAuth = useOpenAuthStore((state) => state.open)
 
-    useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
-            if (user) {
-                setAuth({
-                    name: user?.displayName || '',
-                    img: user?.photoURL || '',
-                    uid: user?.uid || '',
-                    isLogged: true
-                })
-            } else {
-                setAuth({
-                    name: '',
-                    img: '',
-                    uid: '',
-                    isLogged: false
-                })
+    const cache=useQueryClient()
+    useEffect(()=>{
+        const {data:{subscription}}=db.auth.onAuthStateChange((_,session)=>{
+            const user=session?.user
+            const uid=user?.id || ''
+            const previous=useAuthStore.getState().uid
+            if(previous!==uid){
+                cache.clear()
+                if(previous)useQRStore.getState().setLink('')
             }
+            setAuth({uid,name:user?.user_metadata.full_name||'',img:user?.user_metadata.avatar_url||'',isLogged:!!user})
         })
-
-        return () => unsubscribe()
-    },[setAuth])
+        return ()=>subscription.unsubscribe()
+    },[cache,setAuth])
 
     const handleSignOut = async () => {
         try {
-            await signOut(auth)
-        } catch (e) {
-            console.log(e)
+            const {error}=await db.auth.signOut({scope:'local'}); if(error)throw error
+        } catch {
             notifications.show({
                 title: 'Error',
                 message: 'Please Try Again'

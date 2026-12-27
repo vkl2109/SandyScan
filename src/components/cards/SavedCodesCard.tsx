@@ -1,3 +1,6 @@
+import {ImportCodes} from "../ImportCodes"
+import {canImport} from "../../legacy"
+import {useCodes} from '../../data'
 import { 
     Accordion,
     Card, 
@@ -11,51 +14,29 @@ import {
     useSearchColorStore, 
     useSearchStore
 } from "../../zustand";
-import { useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot, query } from "firebase/firestore";
-import { db } from "../../../firebase";
-import { CodeCard, type CodeStateProps } from "./CodeCard";
+import { useMemo } from "react";
+import { CodeCard } from "./CodeCard";
 import classes from './CodeCard.module.css'
 import { ColorPicker } from "../utility";
 
 export function SavedCodesCard () {
     const [ search, setSearch ] = useSearchStore((state) => [state.search, state.setSearch])
-    const [snapshot, setSnapshot] = useState<{ uid: string; codes: CodeStateProps[] }>()
     const uid = useAuthStore((state) => state.uid)
 
     const loggedIn = useAuthStore((state) => state.isLogged)
 
     const [current, setCurrent ] = useSearchColorStore(state => [state.current, state.setCurrent])
 
-    useEffect(() => {
-        if (uid == '') return
-        const q = query(collection(db, 'users', uid, 'codes'))
-        const unsubscribe = onSnapshot(
-            q,
-            (qSnap) => {
-                const newCodes: CodeStateProps[] = []
-                qSnap.forEach((newCode) => {
-                    newCodes.push({
-                        ...newCode.data() as Omit<CodeStateProps, "id">,
-                        id: newCode.id
-                    })
-                })
-                setSnapshot({ uid, codes: newCodes })
-            }
-        )
-
-        return () => unsubscribe()
-    },[uid])
-
+    const {data,isError,isLoading,refetch}=useCodes(uid)
     const searchedCodes = useMemo(() => {
-        let filteredCodes = snapshot?.uid === uid ? snapshot.codes : []
+        let filteredCodes = isError ? [] : data ?? []
         if (current != '') {
             filteredCodes = filteredCodes.filter(code => code.color == current)
         } else if (search != '') {
             filteredCodes = filteredCodes.filter(code => code.name.toLowerCase().startsWith(search.toLowerCase()))
         }
         return filteredCodes
-    },[current, snapshot, search, uid])
+    },[current, data, search, isError])
 
     return(
         <Card
@@ -90,6 +71,9 @@ export function SavedCodesCard () {
                         current={current}
                         setCurrent={setCurrent}
                         />
+                    {isLoading && <Text role="status">Loading codes…</Text>}
+                    {isError && <button onClick={()=>void refetch()}>Retry loading codes</button>}
+                    {!isLoading && !isError && !searchedCodes.length && <Text>No codes found</Text>}
                     <Accordion
                         key={uid}
                         w="100%" 
@@ -106,6 +90,7 @@ export function SavedCodesCard () {
                             )
                         })}
                     </Accordion>
+                    {canImport && data && !isError && <ImportCodes key={"import-"+uid} uid={uid} codes={data}/>}
                 </>
                 }
             </Stack>

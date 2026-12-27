@@ -1,3 +1,4 @@
+import {useCodeActions,type Code} from '../../data'
 import { 
     Button,
     Card,
@@ -14,8 +15,6 @@ import { notifications } from '@mantine/notifications';
 import { useAuthStore, useQRStore } from "../../zustand";
 import QRCode from "react-qr-code";
 import { IconCheck, IconCopy, IconTrash } from "@tabler/icons-react";
-import { doc, setDoc } from "firebase/firestore";
-import { db } from "../../../firebase";
 import { ColorPicker } from "../utility";
 
 export function QRFormCard () {
@@ -23,10 +22,11 @@ export function QRFormCard () {
 
     const [link, setLink] = useQRStore((state) => [state.link, state.setLink])
     const uid = useAuthStore((state) => state.uid)
+    const {create}=useCodeActions(uid)
     const [ localColor, setLocalColor ] = useState('blue')
 
     const form = useForm({
-        mode: 'uncontrolled',
+        mode: 'controlled',
         initialValues: {
             name: '',
             notes: '',
@@ -41,11 +41,11 @@ export function QRFormCard () {
         try {
             setAddingQRCode(true)
             const newCodeID = crypto.randomUUID()
-            await setDoc(doc(db, 'users', uid, 'codes', newCodeID), {
+            await create.mutateAsync({id:newCodeID,
                 name: values.name,
                 notes: values.notes,
                 link: link,
-                color: localColor == '' ? 'blue': localColor,
+                color: (localColor || 'blue') as Code['color'],
             })
             notifications.show({
                 title: 'Success',
@@ -54,8 +54,7 @@ export function QRFormCard () {
             form.reset()
             setLink('')
         }
-        catch (e) {
-            console.log(e)
+        catch {
             notifications.show({
                 title: 'Message Error',
                 message: 'Please try again',
@@ -148,7 +147,7 @@ export function QRFormCard () {
                         variant="light"
                         type="submit"
                         fullWidth
-                        disabled={form.getValues().name == ''}
+                        disabled={!uid || !form.values.name || addingQRCode}
                         >
                         Save Code
                     </Button>

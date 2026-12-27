@@ -1,3 +1,4 @@
+import {useCodeActions,type Code} from '../../data'
 import { 
     Button, 
     Divider, 
@@ -9,8 +10,6 @@ import {
     Textarea, 
     Title
 } from "@mantine/core";
-import { doc, updateDoc } from "firebase/firestore";
-import { db } from "../../../firebase";
 import { useState } from "react";
 import { useAuthStore } from "../../zustand";
 import { notifications } from "@mantine/notifications";
@@ -37,24 +36,24 @@ export function EditModal({ opened, close, code }: EditModalProps) {
     const [ localColor, setLocalColor ] = useState(code.color)
 
     const uid = useAuthStore((state) => state.uid)
+    const {update}=useCodeActions(uid)
 
     const handleSubmit = async () => {
         if (addingQRCode) return
         try {
             setAddingQRCode(true)
-            await updateDoc(doc(db, 'users', uid, 'codes', code.id), {
+            await update.mutateAsync({id:code.id,body:{
                 name: localName,
                 notes: localNotes,
-                color: localColor == '' ? code.color : localColor,
-            })
+                color: (localColor || code.color) as Code['color'],
+            }})
             notifications.show({
                 title: 'Success',
                 message: 'Details Updated',
             })
             close()
         }
-        catch (e) {
-            console.log(e)
+        catch {
             notifications.show({
                 title: 'Error',
                 message: 'Please try again',

@@ -33,7 +33,6 @@ export function QRScannerCard () {
             try {
                 const scanner = new Html5Qrcode("qr-reader");
                 const result: Html5QrcodeResult = await scanner.scanFileV2(newFile, false);
-                console.log(result);
                 setLink(result.decodedText)
             } catch (e) {
                 console.log(e)
