@@ -54,8 +54,6 @@ try {
     const request = route.request(),
       url = new URL(request.url());
     if (url.origin === origin) return route.continue();
-    if (url.href === "https://api.vincentkle.com/ready.txt")
-      return route.fulfill({ body: "vincentkle-api-v1", headers: { "access-control-allow-origin": "*" } });
     const headers = {
       "access-control-allow-origin": "*",
       "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
