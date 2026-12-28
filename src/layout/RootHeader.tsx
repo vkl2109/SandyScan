@@ -1,4 +1,4 @@
-import { db } from '../auth'
+import { auth } from '../auth'
 import { useQueryClient } from '@tanstack/react-query'
 import { useQRStore } from '../zustand'
 import {
@@ -32,7 +32,7 @@ export function RootHeader () {
 
     const cache=useQueryClient()
     useEffect(()=>{
-        const {data:{subscription}}=db.auth.onAuthStateChange((_,session)=>{
+        const {data:{subscription}}=auth.onAuthStateChange((_,session)=>{
             const user=session?.user
             const uid=user?.id || ''
             const previous=useAuthStore.getState().uid
@@ -47,7 +47,7 @@ export function RootHeader () {
 
     const handleSignOut = async () => {
         try {
-            const {error}=await db.auth.signOut({scope:'local'}); if(error)throw error
+            const {error}=await auth.signOut({scope:'local'}); if(error)throw error
         } catch {
             notifications.show({
                 title: 'Error',

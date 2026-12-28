@@ -1,8 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
 import type { operations } from "./api.generated";
 import { clientFor } from "./api";
-import { db } from "./auth";
 export type Code =
   operations["post_sandyscan_codes"]["requestBody"]["content"]["application/json"];
 type Edit =
@@ -12,36 +10,18 @@ function result<T>({ data, response }: { data?: T; response: Response }) {
   return data;
 }
 export function useCodes(uid: string) {
-  const cache = useQueryClient();
-  const query = useQuery({
+  return useQuery({
     queryKey: ["codes", uid],
     enabled: !!uid,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: "always",
     retry: false,
     queryFn: async ({ signal }) => {
       const api = clientFor(uid);
       return result(await api.GET("/sandyscan/codes", { signal }));
     },
   });
-  useEffect(() => {
-    if (!uid) return;
-    const refresh = () =>
-      void cache.invalidateQueries({ queryKey: ["codes", uid] });
-    // DELETE events do not support owner filters. RLS protects reads on refetch.
-    const channel = db
-      .channel("codes-" + uid)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "sandyscan_codes" },
-        refresh,
-      )
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") refresh();
-      });
-    return () => {
-      void db.removeChannel(channel);
-    };
-  }, [uid, cache]);
-  return query;
 }
 export function useCodeActions(uid: string) {
   const cache = useQueryClient();

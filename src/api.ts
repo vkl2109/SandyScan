@@ -1,6 +1,6 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./api.generated";
-import { db } from "./auth";
+import { auth } from "./auth";
 export function clientFor(uid: string) {
   return createClient<paths>({
     baseUrl: "https://api.vincentkle.com",
@@ -8,7 +8,7 @@ export function clientFor(uid: string) {
       const {
         data: { session },
         error,
-      } = await db.auth.getSession();
+      } = await auth.getSession();
       if (error || !session || session.user.id !== uid)
         throw Error("Session changed");
       const headers = new Headers(request.headers);

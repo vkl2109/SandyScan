@@ -6,3 +6,5 @@ Keep React Router, one QueryClientProvider in main, typed openapi-fetch transpor
 Keep Google sign-in via Supabase PKCE, scoped in-memory caches and owner-only code access. Set VITE_SUPABASE_PUBLISHABLE_KEY in Vercel. Switch the callback from the fixed portfolio bridge to the local origin after Supabase allows https://sandyscan.vercel.app/. Never use an email or client-provided owner ID to claim data.
 
 The optional VITE_LEGACY_IMPORT_KEY enables an explicit, read-only Google Identity Toolkit and Firestore import. Only the same Google subject can import its own old codes. Do not retire the old project until an administrator has reconciled all users and documents. Remove the import module and key after that reconciliation.
+
+Use the standalone Auth client at api.vincentkle.com/auth/v1 and keep the existing PKCE storage key. Codes refresh on mutation, focus and a 30-second foreground interval. Keep queries scoped to the active account and do not subscribe to database change events.

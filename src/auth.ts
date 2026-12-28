@@ -1,12 +1,16 @@
-import { createClient } from "@supabase/supabase-js";
-export const db = createClient(
-  "https://qpygzecioddopfvegved.supabase.co",
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-  { auth: { flowType: "pkce", storageKey: "sandyscan-auth" } },
-);
+import { AuthClient } from "@supabase/auth-js";
+
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+export const auth = new AuthClient({
+  url: "https://api.vincentkle.com/auth/v1",
+  headers: { apikey: key, Authorization: "Bearer " + key },
+  flowType: "pkce",
+  storageKey: "sandyscan-auth",
+});
+
 export async function signIn() {
   const production = location.origin === "https://sandyscan.vercel.app";
-  const { data, error } = await db.auth.signInWithOAuth({
+  const { data, error } = await auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo: production

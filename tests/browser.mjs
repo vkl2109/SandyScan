@@ -49,7 +49,10 @@ try {
     page.getByRole("button", { name, exact: true }).click();
   let rows = [],
     fail = true;
-  await page.routeWebSocket("**/*", () => {});
+  await page.routeWebSocket("**/*", socket => {
+    if (new URL(socket.url()).host !== new URL(origin).host) errors.push("Unexpected external websocket");
+  });
+  await page.clock.install();
   await page.route("**/*", async (route) => {
     const request = route.request(),
       url = new URL(request.url());
@@ -140,6 +143,13 @@ try {
   fail = false;
   await click("Retry loading codes");
   await page.getByText("No codes found").waitFor();
+  // An edit from another device appears on the next foreground poll.
+  rows = [{ id, name: "Remote update", link: "https://example.org", color: "blue", notes: "" }];
+  await page.clock.fastForward(30_001);
+  await page.getByText("Remote update", { exact: true }).waitFor();
+  rows = [];
+  await page.clock.fastForward(30_001);
+  await page.getByText("No codes found").waitFor();
   await click("Add Code");
   await click("Generate");
   await page.getByPlaceholder("link").fill("https://example.org");
@@ -167,6 +177,17 @@ try {
   });
   await page.getByText("Sign In for your codes...").waitFor();
   assert.equal(await page.getByText("Trip", { exact: true }).count(), 0);
+  const signIn = await page.evaluate(async () => {
+    const mod = await import("/src/auth.ts");
+    const auth = mod.auth ?? mod.db.auth;
+    const { data, error } = await auth.signInWithOAuth({
+      provider: "google", options: { skipBrowserRedirect: true, redirectTo: location.origin + "/" },
+    });
+    if (error) throw error;
+    const url = new URL(data.url);
+    return [url.origin, url.pathname, url.searchParams.get("code_challenge_method")];
+  });
+  assert.deepEqual(signIn, ["https://api.vincentkle.com", "/auth/v1/authorize", "s256"]);
   assert.deepEqual(seen, endpoints);
   assert.deepEqual(errors, []);
   console.log("Browser coverage", JSON.stringify([...seen].sort()));

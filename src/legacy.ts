@@ -1,7 +1,7 @@
 import { importRequest } from "./api";
 // Optional read-only import for existing Google users. Never request a new
 // Firebase account, persist tokens here, or accept a caller-supplied Firebase UID.
-import { db } from "./auth";
+import { auth } from "./auth";
 import type { Code } from "./data";
 import { ColorMap } from "./components/utility/Constants";
 const key = import.meta.env.VITE_LEGACY_IMPORT_KEY;
@@ -13,7 +13,7 @@ type Document = {
 export async function legacyCodes(uid: string) {
   const {
     data: { session },
-  } = await db.auth.getSession();
+  } = await auth.getSession();
   const google = session?.user.identities?.find((i) => i.provider === "google")
     ?.identity_data?.sub;
   if (!session?.provider_token || session.user.id !== uid || !google)
