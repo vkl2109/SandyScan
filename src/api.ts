@@ -20,10 +20,3 @@ export function clientFor(uid: string) {
     },
   });
 }
-
-// Only for the opt-in legacy import. This transport never attaches Supabase credentials.
-export function importRequest(input: URL|string, init: RequestInit){
- const url=new URL(input)
- if(!["https://identitytoolkit.googleapis.com","https://firestore.googleapis.com"].includes(url.origin))throw Error("Invalid import service")
- return globalThis.fetch(url,{...init,redirect:"error",cache:"no-store",credentials:"omit"})
-}

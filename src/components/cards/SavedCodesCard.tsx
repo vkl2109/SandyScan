@@ -1,5 +1,3 @@
-import {ImportCodes} from "../ImportCodes"
-import {canImport} from "../../legacy"
 import {useCodes} from '../../data'
 import { 
     Accordion,
@@ -90,7 +88,6 @@ export function SavedCodesCard () {
                             )
                         })}
                     </Accordion>
-                    {canImport && data && !isError && <ImportCodes key={"import-"+uid} uid={uid} codes={data}/>}
                 </>
                 }
             </Stack>

@@ -7,7 +7,6 @@ const seen = new Set(),
 const id = "11111111-1111-4111-8111-111111111111";
 const exp = Math.floor(Date.now() / 1000) + 3600;
 const session = {
-  provider_token: "google-test",
   user: {
     id,
     identities: [{ provider: "google", identity_data: { sub: "123" } }],
@@ -29,7 +28,6 @@ const server = await createServer({
   mode: "test",
   envDir: false,
   define: {
-    "import.meta.env.VITE_LEGACY_IMPORT_KEY": JSON.stringify("fixture"),
     "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify("fixture"),
   },
   server: { host: "127.0.0.1", port: 0, hmr: false },
@@ -64,34 +62,6 @@ try {
     };
     if (request.method() === "OPTIONS")
       return route.fulfill({ headers, status: 204 });
-    if (url.hostname === "identitytoolkit.googleapis.com") {
-      assert.equal(request.postDataJSON().autoCreate, false);
-      return route.fulfill({
-        headers,
-        json: {
-          idToken: "legacy",
-          providerId: "google.com",
-          federatedId: "https://accounts.google.com/123",
-          localId: "old",
-        },
-      });
-    }
-    if (url.hostname === "firestore.googleapis.com") {
-      assert.equal(request.headers().authorization, "Bearer legacy");
-      assert.ok(url.pathname.endsWith("/users/old/codes"));
-      const fields = Object.fromEntries(
-        Object.entries({
-          name: "Trip",
-          link: "https://example.org",
-          notes: "note",
-          color: "blue",
-        }).map(([k, v]) => [k, { stringValue: v }]),
-      );
-      return route.fulfill({
-        headers,
-        json: { documents: [{ name: "codes/" + id, fields }] },
-      });
-    }
     if (url.origin !== "https://api.vincentkle.com" || !url.pathname.startsWith("/sandyscan/"))
       return route.abort();
     assert.equal(
@@ -166,10 +136,9 @@ try {
   await page.getByRole("dialog").getByText("Delete", { exact: true }).click();
   await page.getByText("No codes found").waitFor();
   assert.equal(rows.length, 0);
-  await click("Import previous SandyScan codes");
-  await page.getByText("Imported 1 code").waitFor();
-  await click("Import previous SandyScan codes");
-  await page.getByText("Imported 0 codes").waitFor();
+  rows = [{ id, name: "Trip", link: "https://example.org", color: "blue", notes: "note" }];
+  await page.clock.fastForward(30_001);
+  await page.getByText("Trip", { exact: true }).waitFor();
   await page.evaluate(() => {
     const channel = new BroadcastChannel("sandyscan-auth");
     channel.postMessage({ event: "SIGNED_OUT", session: null });
@@ -177,17 +146,15 @@ try {
   });
   await page.getByText("Sign In for your codes...").waitFor();
   assert.equal(await page.getByText("Trip", { exact: true }).count(), 0);
-  const signIn = await page.evaluate(async () => {
-    const mod = await import("/src/auth.ts");
-    const auth = mod.auth ?? mod.db.auth;
-    const { data, error } = await auth.signInWithOAuth({
-      provider: "google", options: { skipBrowserRedirect: true, redirectTo: location.origin + "/" },
-    });
-    if (error) throw error;
-    const url = new URL(data.url);
-    return [url.origin, url.pathname, url.searchParams.get("code_challenge_method")];
-  });
-  assert.deepEqual(signIn, ["https://api.vincentkle.com", "/auth/v1/authorize", "s256"]);
+  const authorize = "https://api.vincentkle.com/auth/v1/authorize";
+  await page.route(authorize + "**", route => route.fulfill({ status: 200, body: "Google sign-in" }));
+  const request = page.waitForRequest(authorize + "**");
+  await page.evaluate(async () => (await import("/src/auth.ts")).signIn());
+  const url = new URL((await request).url());
+  assert.equal(url.searchParams.get("redirect_to"), origin + "/");
+  assert.equal(url.searchParams.get("provider"), "google");
+  assert.equal(url.searchParams.get("code_challenge_method"), "s256");
+  assert.ok(url.searchParams.get("code_challenge"));
   assert.deepEqual(seen, endpoints);
   assert.deepEqual(errors, []);
   console.log("Browser coverage", JSON.stringify([...seen].sort()));
