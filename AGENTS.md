@@ -12,3 +12,7 @@
 - Use Node 24. Run npm ci, npm run typecheck, npm run lint, npm test and npm run build. Set CHROMIUM_PATH or install Playwright Chromium. npm test runs Vitest client units (test:client) followed by Playwright (test:coverage). Cover every endpoint in both suites, use synthetic data and keep tests offline. Check mobile and desktop layouts after UI changes.
 - Keep database changes, RLS, Zod validation and Hono handlers in vkl2109/vincentle_backend. Read its AGENTS.md first. Regenerate src/api.generated.d.ts with the backend sync-clients script and run npm run test:all there with all six sibling clients for contract changes. Deploy backend prerequisites via Supabase MCP to verified project qpygzecioddopfvegved before dependent frontend pushes. Frontend-only changes require no backend deployment.
 - Never commit privileged keys or customer data. Verify Vercel production after pushing main.
+
+## Security maintenance
+
+Keep weekly Dependabot updates grouped. Review lockfile changes and run the full tests before merging. Keep framing, base URI and object restrictions enforced. Check report-only CSP in browser devtools for Google login and camera scanning (camera is self only) before enforcing additional directives. Keep server credentials out of the browser.
