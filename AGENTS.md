@@ -1,8 +1,14 @@
 # SandyScan
 
-Keep database changes, RLS, Zod validation and Hono handlers in vkl2109/vincentle_backend. Read its AGENTS.md first. Deploy backend prerequisites through Supabase MCP to verified project qpygzecioddopfvegved before pushing a dependent Vercel build. Regenerate src/api.generated.d.ts with the backend sync-clients script. Never put privileged keys or customer data in Git.
+## Architecture
 
-Keep React Router, one QueryClientProvider in main, typed openapi-fetch transport in src/api.ts and endpoint calls in src/data.ts. Use TanStack Query for server state and local state for drafts. Run Node 24, npm ci, npm run typecheck, npm run lint, npm test and npm run build. Set CHROMIUM_PATH or install Playwright Chromium. Cover every method in the browser with synthetic requests. Run npm run test:all in the backend with all six sibling clients for contract changes. Verify Vercel production after pushing main.
-Keep Google sign-in via Supabase PKCE, scoped in-memory caches and owner-only code access. Set VITE_SUPABASE_PUBLISHABLE_KEY in Vercel. Return Google sign-in directly to the app origin. Keep https://sandyscan.vercel.app/ in the Supabase redirect allowlist. Never use an email or client-provided owner ID to claim data.
+- Use React 19, TypeScript, Vite and React Router. Keep one QueryClientProvider in src/main.tsx, route definitions in src/App.tsx, and page composition in src/routes. Use native controls, CSS modules for component styles and src/styles/global.css for shared styles.
+- Keep UI state local. useAccount owns the auth subscription and clears the query cache across accounts. RootLayout remounts private UI when the user changes. Keep drafts, filters, open dialogs and scans in memory. Stop camera tracks when the scanner closes, including streams that resolve after unmount.
+- Use the standalone Auth client at api.vincentkle.com/auth/v1 with Google PKCE and the existing sandyscan-auth storage key. Return directly to the app origin. Keep https://sandyscan.vercel.app/ in the Supabase redirect allowlist and VITE_SUPABASE_PUBLISHABLE_KEY in Vercel.
+- Use typed openapi-fetch transport in src/api.ts. Define endpoint calls in src/data.ts and TanStack Query hooks in src/hooks/useCodes.ts. Scope queries to the active account. Refresh on successful mutations, focus and a 30-second foreground interval. Never retry writes or subscribe to database change events. Preserve owner-only access. Never use an email or client-provided owner ID to claim data.
 
-Use the standalone Auth client at api.vincentkle.com/auth/v1 and keep the existing PKCE storage key. Codes refresh on mutation, focus and a 30-second foreground interval. Keep queries scoped to the active account and do not subscribe to database change events.
+## Verification and releases
+
+- Use Node 24. Run npm ci, npm run typecheck, npm run lint, npm test and npm run build. Set CHROMIUM_PATH or install Playwright Chromium. npm test runs Vitest client units (test:client) followed by Playwright (test:coverage). Cover every endpoint in both suites, use synthetic data and keep tests offline. Check mobile and desktop layouts after UI changes.
+- Keep database changes, RLS, Zod validation and Hono handlers in vkl2109/vincentle_backend. Read its AGENTS.md first. Regenerate src/api.generated.d.ts with the backend sync-clients script and run npm run test:all there with all six sibling clients for contract changes. Deploy backend prerequisites via Supabase MCP to verified project qpygzecioddopfvegved before dependent frontend pushes. Frontend-only changes require no backend deployment.
+- Never commit privileged keys or customer data. Verify Vercel production after pushing main.

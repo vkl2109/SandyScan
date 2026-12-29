@@ -1,0 +1,344 @@
+:root {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  line-height: 1.55;
+  --blue: #228be6;
+  --pale: rgba(34, 139, 230, 0.1);
+  --line: #dee2e6;
+  --shadow:
+    0 1px 3px rgba(0, 0, 0, 0.05), 0 10px 15px -5px rgba(0, 0, 0, 0.05),
+    0 7px 7px -5px rgba(0, 0, 0, 0.04);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p,
+fieldset,
+hr {
+  margin: 0;
+}
+fieldset,
+dialog,
+button {
+  border: none;
+  padding: 0;
+}
+main {
+  padding-top: 100px;
+}
+h1,
+h2 {
+  font-size: 34px;
+  line-height: 1.3;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+a {
+  cursor: pointer;
+  color: var(--blue);
+  background: none;
+  text-decoration: none;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+button:active:not(:disabled) {
+  translate: 0 1px;
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.stack,
+.row,
+.btn,
+.colors,
+.divider,
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.stack {
+  flex-direction: column;
+}
+.row {
+  justify-content: space-between;
+}
+.pair,
+.card,
+.colors,
+.divider,
+label,
+form,
+fieldset,
+hr,
+.qr {
+  width: 100%;
+  min-width: 0;
+}
+.page {
+  width: min(100%, 400px);
+  padding: 16px;
+  margin: auto;
+}
+.card,
+.add {
+  box-shadow: var(--shadow);
+}
+.card {
+  border-radius: 32px;
+  background: white;
+  padding: 32px;
+}
+.btn {
+  height: 50px;
+  font-size: 18px;
+  font-weight: 600;
+  width: 100%;
+  justify-content: center;
+  gap: 12px;
+  background: var(--pale);
+  border-radius: 8px;
+  padding: 0 22px;
+  white-space: nowrap;
+}
+.xl {
+  height: 60px;
+  font-size: 20px;
+  padding: 0 32px;
+}
+.btn.add {
+  border-radius: 16px;
+}
+.pair > .btn {
+  width: 45%;
+  border-radius: 100px;
+  padding: 0 6px;
+  gap: 9px;
+}
+.btn.outline {
+  background: transparent;
+  border: 1px solid currentColor;
+}
+.btn:hover {
+  background: rgba(34, 139, 230, 0.12);
+}
+.btn.outline:hover {
+  background: rgba(34, 139, 230, 0.05);
+}
+.btn:disabled {
+  color: #adb5bd;
+  background: #f1f3f5;
+  cursor: not-allowed;
+}
+.btn.copied {
+  color: #0ca678;
+  background: #e6fcf5;
+}
+.danger,
+[role="alert"] {
+  color: #fa5252;
+}
+.qr {
+  display: block;
+  height: auto;
+}
+hr {
+  border: none;
+  border-top: 1px solid var(--line);
+}
+.divider {
+  gap: 10px;
+  font-size: 12px;
+  color: #868e96;
+  justify-content: center;
+}
+.divider:before,
+.divider:after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+label {
+  font-size: 18px;
+  font-weight: 500;
+}
+input:not([hidden]),
+textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  font-size: 18px;
+  padding: 0 16px;
+  height: 50px;
+  font-weight: 400;
+}
+input.xl {
+  height: 60px;
+  font-size: 20px;
+  padding: 0 20px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #adb5bd;
+  opacity: 1;
+}
+input:focus,
+textarea:focus {
+  border-color: var(--blue);
+  outline: none;
+}
+textarea {
+  height: 76px;
+  padding-block: 10px;
+  resize: none;
+}
+.colors {
+  justify-content: center;
+  gap: clamp(3px, calc((100% - 210px) / 6), 12px);
+}
+.colors button {
+  width: 30px;
+  height: 36px;
+  animation: slide 0.4s backwards;
+}
+.swatch {
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  width: 28px;
+  height: 28px;
+  justify-content: center;
+  color: #000;
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    translate: 15px 0;
+  }
+}
+dialog {
+  border-radius: 16px;
+  width: min(440px, 90vw);
+  max-width: 100%;
+  max-height: 90dvh;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+dialog.view {
+  border-radius: 4px;
+}
+.dialogBody {
+  padding: 16px;
+}
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+fieldset {
+  position: relative;
+}
+form[aria-busy="true"] fieldset:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff99;
+  backdrop-filter: blur(2px);
+  z-index: 1;
+}
+form[aria-busy="true"] fieldset:after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 15px);
+  left: calc(50% - 15px);
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--pale);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.75s infinite linear;
+  z-index: 2;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.large {
+  font-size: 20px;
+}
+.notice {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  max-width: calc(100% - 32px);
+  width: 440px;
+  padding: 12px 16px;
+  background: white;
+  z-index: 20;
+  border-radius: 5px;
+  box-shadow: 0 5px 24px #0002;
+  color: #868e96;
+  font-size: 14px;
+}
+.notice:before {
+  content: "";
+  position: absolute;
+  inset: 14% auto 14% 4px;
+  width: 6px;
+  background: var(--blue);
+  border-radius: 5px;
+}
+.notice b {
+  color: #212529;
+  font-weight: 500;
+}
+.notice button {
+  color: #495057;
+}
+.notFound {
+  min-height: 100dvh;
+  padding: 24px;
+  text-align: center;
+  justify-content: center;
+}
+.notFound h1 {
+  font-size: 100px;
+  color: var(--blue);
+}
+.notFound p {
+  color: #868e96;
+  font-size: 18px;
+}
+@media (max-width: 360px) {
+  .card {
+    padding: 20px;
+  }
+  .pair > .btn {
+    font-size: 16px;
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

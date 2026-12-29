@@ -1,87 +1,47 @@
-import {useCodeActions} from '../../data'
-import { Button, Divider, Group, Modal, Stack, Text, Title } from "@mantine/core"
-import { notifications } from "@mantine/notifications"
-import { useAuthStore } from "../../zustand"
-
-
-interface DeleteModalProps {
-    opened: boolean,
-    close: () => void,
-    uid: string,
-    name: string,
-}
-
-export function DeleteModal ({
-    opened,
-    close,
-    uid, 
-    name
-} : DeleteModalProps) {
-
-    const userUID = useAuthStore((state) => state.uid)
-    const {remove}=useCodeActions(userUID)
-
-    const handleDelete = async () => {
-        try {
-            await remove.mutateAsync(uid)
-            close()
-            notifications.show({
-                title: 'Success',
-                message: 'Code Deleted'
-            })
-        } catch {
-            notifications.show({
-                title: 'Error',
-                message: 'Please Try Again'
-            })
-        }
-    }
-
-    return(
-        <Modal
-        opened={opened}
-        onClose={close}
-        withCloseButton={false}
-        radius="lg"
-        centered
+import type { Code } from "../../data";
+import { useCodeActions } from "../../hooks/useCodes";
+import { Dialog } from "../Dialog";
+export function DeleteModal({
+  uid,
+  code,
+  close,
+  notify,
+}: {
+  uid: string;
+  code: Code;
+  close: () => void;
+  notify: (message: string) => void;
+}) {
+  const { remove } = useCodeActions(uid);
+  return (
+    <Dialog label="Delete code" close={close} busy={remove.isPending}>
+      <h2>Delete this code?</h2>
+      <hr />
+      <span className="large">{code.name}</span>
+      {remove.isError && <span role="alert">Please Try Again</span>}
+      <div className="row pair">
+        <button
+          className="btn outline"
+          disabled={remove.isPending}
+          onClick={close}
         >
-            <Stack
-                justify="center"
-                align="center"
-                >
-                <Title>Delete this code?</Title>
-                <Divider w="100%" />
-                <Text
-                    size="xl"
-                    >
-                    {name}
-                </Text>
-                <Group
-                    w="100%"
-                    justify="space-between"
-                    align="center"
-                    >
-                    <Button
-                        size="lg"
-                        w="45%"
-                        radius="xl"
-                        onClick={close}
-                        variant="outline"
-                        >
-                        Back
-                    </Button>
-                    <Button
-                        c="red"
-                        variant="light"
-                        size="lg"
-                        w="45%"
-                        radius="xl"
-                        onClick={handleDelete}
-                        >
-                        Delete
-                    </Button>
-                </Group>
-            </Stack>
-        </Modal>
-    )
+          Back
+        </button>
+        <button
+          className="btn danger"
+          disabled={remove.isPending}
+          onClick={() =>
+            remove.mutate(code.id, {
+              onSuccess: () => {
+                notify("Code Deleted");
+                close();
+              },
+            })
+          }
+        >
+          Delete
+        </button>
+      </div>
+    </Dialog>
+  );
 }

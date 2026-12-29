@@ -1,125 +1,121 @@
-import { auth } from '../auth'
-import { useQueryClient } from '@tanstack/react-query'
-import { useQRStore } from '../zustand'
-import {
-    Group,
-    Image,
-    Title,
-    Avatar,
-    HoverCard,
-    rem,
-    Stack,
-    Divider,
-    Button,
-    Text
-} from '@mantine/core'
-import logo from '/vite.svg'
-import { useViewportSize } from '@mantine/hooks';
-import { useEffect, useMemo } from 'react';
-import { useAuthStore, useOpenAuthStore } from '../zustand';
-import { AuthModal } from '../components';
-import { notifications } from '@mantine/notifications';
+import { useState, useEffect, useRef } from "react";
+import { IconUserCircle } from "@tabler/icons-react";
+import { auth, signIn } from "../auth";
+import { Dialog } from "../components/Dialog";
+import { GoogleIcon } from "../components/utility/GoogleIcon";
+import styles from "./RootHeader.module.css";
 
-export function RootHeader () {
-    const { width } = useViewportSize();
-
-    const cardWidth = useMemo(() => {
-        return width < 400 ? (width - 10) : 400
-    },[width])
-
-    const [name, img, isLoggedIn, setAuth] = useAuthStore((state) => [state.name, state.img, state.isLogged, state.setAuth])
-    const openAuth = useOpenAuthStore((state) => state.open)
-
-    const cache=useQueryClient()
-    useEffect(()=>{
-        const {data:{subscription}}=auth.onAuthStateChange((_,session)=>{
-            const user=session?.user
-            const uid=user?.id || ''
-            const previous=useAuthStore.getState().uid
-            if(previous!==uid){
-                cache.clear()
-                if(previous)useQRStore.getState().setLink('')
-            }
-            setAuth({uid,name:user?.user_metadata.full_name||'',img:user?.user_metadata.avatar_url||'',isLogged:!!user})
-        })
-        return ()=>subscription.unsubscribe()
-    },[cache,setAuth])
-
-    const handleSignOut = async () => {
-        try {
-            const {error}=await auth.signOut({scope:'local'}); if(error)throw error
-        } catch {
-            notifications.show({
-                title: 'Error',
-                message: 'Please Try Again'
-            })
-        }
+export function RootHeader({
+  account,
+}: {
+  account: { uid: string; name: string; image: string };
+}) {
+  const [hidden, setHidden] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const timer = useRef<number>(undefined);
+  useEffect(() => {
+    let previous = window.scrollY;
+    function scroll() {
+      setHidden(window.scrollY > 100 && window.scrollY > previous);
+      previous = window.scrollY;
     }
-
-    return(
-        <Group
-            justify="space-between"
-            align="center"
-            p="lg"
-            >
-            <Group>
-                <Image
-                src={logo}
-                h={rem(50)}
-                w={rem(50)}
-                />
-                <Title 
-                    visibleFrom="sm"
-                    c="blue"
-                    >
-                    Sandy Scan
-                </Title>
-            </Group>
-            {isLoggedIn ?
-            <HoverCard width={cardWidth} shadow="md" openDelay={200} closeDelay={400}>
-                <HoverCard.Target>
-                    <Avatar 
-                        radius="xl" 
-                        size="lg" 
-                        src={img}
-                        />
-                </HoverCard.Target>
-                <HoverCard.Dropdown>
-                    <Stack justify="center" align="center">
-                        <Avatar 
-                            size="xl" 
-                            radius={rem(100)} 
-                            src={img}
-                            />
-                        <Text
-                            fw="lighter"
-                            size="xl"
-                            >
-                            {name}
-                        </Text>
-                        <Divider w="100%"/>
-                        <Button 
-                            fullWidth 
-                            size="xl" 
-                            variant="subtle"
-                            onClick={handleSignOut}
-                            >
-                            Sign Out
-                        </Button>
-                    </Stack>
-                </HoverCard.Dropdown>
-            </HoverCard>
-            :
-            <Button
-                size="xl"
-                variant="light"
-                radius="md"
-                onClick={openAuth}
-                >
+    function outside(e: PointerEvent) {
+      if (menu.current && !menu.current.contains(e.target as Node))
+        setOpen(false);
+    }
+    window.addEventListener("scroll", scroll, { passive: true });
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      window.removeEventListener("scroll", scroll);
+      document.removeEventListener("pointerdown", outside);
+      clearTimeout(timer.current);
+    };
+  }, []);
+  async function authenticate() {
+    setFailed(false);
+    try {
+      if (account.uid) {
+        const { error } = await auth.signOut({ scope: "local" });
+        if (error) throw error;
+      } else await signIn();
+      setOpen(false);
+    } catch {
+      setFailed(true);
+    }
+  }
+  const error = failed && <span role="alert">Please Try Again</span>;
+  const avatar = account.image ? (
+    <img src={account.image} alt="" />
+  ) : (
+    <IconUserCircle size={40} stroke={1.4} />
+  );
+  return (
+    <header className={styles.header} data-hidden={hidden}>
+      <div className="row">
+        <img width="50" height="50" src="/vite.svg" alt="" />
+        <h1>Sandy Scan</h1>
+      </div>
+      {account.uid ? (
+        <div
+          ref={menu}
+          className={styles.account}
+          onMouseEnter={() => {
+            clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => setOpen(true), 200);
+          }}
+          onMouseLeave={() => {
+            clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => setOpen(false), 400);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setOpen(false);
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+          }}
+        >
+          <button
+            className={styles.avatar}
+            aria-label="Account"
+            aria-expanded={open}
+            onClick={() => {
+              clearTimeout(timer.current);
+              setOpen(true);
+            }}
+          >
+            {avatar}
+          </button>
+          {open && (
+            <div className={"stack " + styles.menu}>
+              <div className={styles.avatar}>{avatar}</div>
+              {account.name}
+              <hr />
+              {error}
+              <button className="btn xl" onClick={authenticate}>
+                Sign Out
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <button className="btn xl" onClick={() => setOpen(true)}>
+            Sign In
+          </button>
+          {open && (
+            <Dialog label="Sign in" close={() => setOpen(false)}>
+              <button className="btn xl" onClick={authenticate}>
+                <GoogleIcon size={40} />
                 Sign In
-            </Button>
-            }
-            <AuthModal />
-        </Group>
-    )
+              </button>
+              <strong>Save your codes!</strong>
+              {error}
+            </Dialog>
+          )}
+        </>
+      )}
+    </header>
+  );
 }

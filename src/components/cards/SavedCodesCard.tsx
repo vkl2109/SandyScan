@@ -1,96 +1,98 @@
-import {useCodes} from '../../data'
-import { 
-    Accordion,
-    Card, 
-    Stack, 
-    Text,
-    TextInput,
-} from "@mantine/core";
+import { useState } from "react";
 import { IconSearch } from "@tabler/icons-react";
-import { 
-    useAuthStore, 
-    useSearchColorStore, 
-    useSearchStore
-} from "../../zustand";
-import { useMemo } from "react";
+import type { Code } from "../../data";
+import { useCodes } from "../../hooks/useCodes";
+import { ColorPicker } from "../utility/ColorPicker";
 import { CodeCard } from "./CodeCard";
-import classes from './CodeCard.module.css'
-import { ColorPicker } from "../utility";
+import { EditModal } from "../modals/EditModal";
+import { DeleteModal } from "../modals/DeleteModal";
+import { ViewCodeModal } from "../modals/ViewCodeModal";
+import styles from "./CodeCard.module.css";
 
-export function SavedCodesCard () {
-    const [ search, setSearch ] = useSearchStore((state) => [state.search, state.setSearch])
-    const uid = useAuthStore((state) => state.uid)
-
-    const loggedIn = useAuthStore((state) => state.isLogged)
-
-    const [current, setCurrent ] = useSearchColorStore(state => [state.current, state.setCurrent])
-
-    const {data,isError,isLoading,refetch}=useCodes(uid)
-    const searchedCodes = useMemo(() => {
-        let filteredCodes = isError ? [] : data ?? []
-        if (current != '') {
-            filteredCodes = filteredCodes.filter(code => code.color == current)
-        } else if (search != '') {
-            filteredCodes = filteredCodes.filter(code => code.name.toLowerCase().startsWith(search.toLowerCase()))
-        }
-        return filteredCodes
-    },[current, data, search, isError])
-
-    return(
-        <Card
-            shadow="sm" 
-            p="xl"
-            radius="xl"
-            w="100%"
-            >
-            <Stack
-                justify="flex-start"
-                align="center"
-                w="100%"
-                >
-                <TextInput 
-                    size="xl"
-                    radius="xl"
-                    placeholder="search"
-                    leftSection={<IconSearch />}
-                    value={search}
-                    onChange={(event) => setSearch(event.currentTarget.value)}
-                    />
-                {!loggedIn ? 
-                <Text
-                    fs="italic"
-                    fw="lighter"
-                    >
-                    Sign In for your codes...
-                </Text>
-                :
-                <>
-                    <ColorPicker 
-                        current={current}
-                        setCurrent={setCurrent}
-                        />
-                    {isLoading && <Text role="status">Loading codes…</Text>}
-                    {isError && <button onClick={()=>void refetch()}>Retry loading codes</button>}
-                    {!isLoading && !isError && !searchedCodes.length && <Text>No codes found</Text>}
-                    <Accordion
-                        key={uid}
-                        w="100%" 
-                        radius="md"
-                        classNames={classes}
-                        >
-                        {searchedCodes.map((code, i) => {
-                            return(
-                                <CodeCard 
-                                    key={code.id} 
-                                    k={i}
-                                    code={code}
-                                    />
-                            )
-                        })}
-                    </Accordion>
-                </>
-                }
-            </Stack>
-        </Card>
-    )
+export function SavedCodesCard({
+  uid,
+  notify,
+}: {
+  uid: string;
+  notify: (message: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [color, setColor] = useState<Code["color"] | "">("");
+  const [active, setActive] = useState("");
+  const [dialog, setDialog] = useState<{
+    kind: "edit" | "view" | "delete";
+    id: string;
+  }>();
+  const { data, isError, isLoading, refetch } = useCodes(uid);
+  const filtered = isError
+    ? []
+    : (data ?? []).filter((c) =>
+        color
+          ? c.color === color
+          : c.name.toLowerCase().startsWith(search.toLowerCase()),
+      );
+  const selected = !isError && data?.find((c) => c.id === dialog?.id);
+  const close = () => setDialog(undefined);
+  return (
+    <section className="card stack" aria-label="Saved codes">
+      <label className={styles.search}>
+        <IconSearch />
+        <input
+          placeholder="search"
+          aria-label="Search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
+      {!uid ? (
+        <em>Sign In for your codes...</em>
+      ) : (
+        <>
+          <ColorPicker current={color} onChange={setColor} />
+          {isLoading && <span role="status">Loading codes…</span>}
+          {isError && (
+            <button onClick={() => void refetch()}>Retry loading codes</button>
+          )}
+          {!isLoading && !isError && !filtered.length && (
+            <span>No codes found</span>
+          )}
+          <div className={styles.list}>
+            {filtered.map((code, index) => (
+              <CodeCard
+                key={code.id}
+                code={code}
+                index={index}
+                expanded={active === code.id}
+                toggle={() => setActive(active === code.id ? "" : code.id)}
+                open={(kind) => setDialog({ kind, id: code.id })}
+              />
+            ))}
+          </div>
+          {selected && dialog?.kind === "edit" && (
+            <EditModal
+              uid={uid}
+              code={selected}
+              close={close}
+              notify={notify}
+            />
+          )}
+          {selected && dialog?.kind === "delete" && (
+            <DeleteModal
+              uid={uid}
+              code={selected}
+              close={close}
+              notify={notify}
+            />
+          )}
+          {selected && dialog?.kind === "view" && (
+            <ViewCodeModal
+              link={selected.link}
+              name={selected.name}
+              close={close}
+            />
+          )}
+        </>
+      )}
+    </section>
+  );
 }

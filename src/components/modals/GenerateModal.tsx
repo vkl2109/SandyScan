@@ -1,54 +1,35 @@
-import { Button, Modal, Stack, TextInput } from "@mantine/core"
-import { IconRefreshDot } from "@tabler/icons-react"
-import { useState } from "react"
-import { useQRStore } from "../../zustand"
-
-
-interface GenerateModalProps {
-    opened: boolean,
-    close: () => void
-}
-
-export function GenerateModal ({
-    opened,
-    close,
-} : GenerateModalProps) {
-    const [ localLink, setLocalLink ] = useState('')
-
-    const setLink = useQRStore((state) => state.setLink)
-
-    const handleSubmit = () => {
-        setLink(localLink)
-    }
-
-    return(
-        <Modal
-            opened={opened}
-            onClose={close}
-            centered
-            withCloseButton={false}
-            radius="lg"
-            >
-            <Stack>
-                <TextInput 
-                    w="100%"
-                    value={localLink}
-                    onChange={(e) => setLocalLink(e.currentTarget.value)}
-                    size="xl"
-                    placeholder="link"
-
-                    />
-                <Button
-                    variant="light"
-                    fullWidth
-                    size="xl"
-                    leftSection={<IconRefreshDot />}
-                    onClick={handleSubmit}
-                    disabled={localLink == ''}
-                    >
-                    Generate
-                </Button>
-            </Stack>
-        </Modal>
-    )
+import { useState } from "react";
+import { IconRefreshDot } from "@tabler/icons-react";
+import { Dialog } from "../Dialog";
+export function GenerateModal({
+  close,
+  onRead,
+}: {
+  close: () => void;
+  onRead: (value: string) => void;
+}) {
+  const [link, setLink] = useState("");
+  return (
+    <Dialog label="Generate" close={close}>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (link) onRead(link);
+        }}
+      >
+        <input
+          className="xl"
+          aria-label="Link"
+          placeholder="link"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+        />
+        <button className="btn xl" disabled={!link}>
+          <IconRefreshDot />
+          Generate
+        </button>
+      </form>
+    </Dialog>
+  );
 }

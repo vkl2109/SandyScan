@@ -1,104 +1,28 @@
-import { 
-    Button, 
-    CheckIcon, 
-    ColorSwatch, 
-    Group, 
-    Transition 
-} from "@mantine/core";
-import { ColorMap } from "./Constants";
-import { useEffect, useState } from "react";
-
-interface IndivColorProps {
-    color: string,
-    hexColor: string,
-    k: number,
-    current: string,
-    setCurrent: (newColor: string) => void
-}
-
-function IndivColor ({
-    color,
-    k,
-    hexColor,
-    current,
-    setCurrent
-}: IndivColorProps) {
-
-    const [ opened, setOpened ] = useState(false)
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setOpened(true)
-        }, k * 10)
-        return () => clearTimeout(timer);
-    },[k])
-
-    const handleClick = () => {
-        if (current == color) {
-            setCurrent('')
-        } else {
-            setCurrent(color)
-        }
-    }
-
-    return(
-        <Transition
-            mounted={opened}
-            transition="slide-left"
-            duration={400}
-            timingFunction="ease"
-            >
-            {(styles) => 
-                <Button 
-                    style={styles}
-                    m={0}
-                    p={0}
-                    variant="transparent"
-                    onClick={handleClick}
-                    >
-                    <ColorSwatch color={hexColor}>
-                        {current == color && 
-                        <CheckIcon 
-                            size={15}
-                            color="black"
-                            />
-                        }
-                    </ColorSwatch>
-                </Button>
-            }
-            </Transition>
-        
-    )
-}
-
-interface ColorPickerProps {
-    current: string,
-    setCurrent: (newCurrent: string) => void
-}
-
-export function ColorPicker ({
-    current,
-    setCurrent
-} : ColorPickerProps) {
-
-    return(
-        <Group
-            justify="space-evenly"
-            align="center"
-            gap="sm"
-            >
-            {Object.entries(ColorMap).map((color, i) => {
-                return (
-                    <IndivColor 
-                        key={i} 
-                        k={i}
-                        color={color[0]} 
-                        hexColor={color[1]}
-                        current={current}
-                        setCurrent={setCurrent}
-                        />
-                )
-            })}
-        </Group>
-    )
+import { IconCheck } from "@tabler/icons-react";
+import { ColorMap, type ColorType } from "./Constants";
+export function ColorPicker({
+  current,
+  onChange,
+}: {
+  current: ColorType | "";
+  onChange: (value: ColorType | "") => void;
+}) {
+  return (
+    <div className="colors" role="group" aria-label="Colors">
+      {(Object.keys(ColorMap) as ColorType[]).map((color, i) => (
+        <button
+          type="button"
+          key={color}
+          aria-label={color}
+          aria-pressed={color === current}
+          style={{ animationDelay: i * 10 + "ms" }}
+          onClick={() => onChange(current === color ? "" : color)}
+        >
+          <span className="swatch" style={{ background: ColorMap[color] }}>
+            {color === current && <IconCheck size={18} stroke={3} />}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
 }

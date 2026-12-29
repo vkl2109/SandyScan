@@ -1,22 +1,23 @@
-import { QueryClient,QueryClientProvider } from '@tanstack/react-query'
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import App from './App.tsx'
-import '@mantine/core/styles.css';
-import '@mantine/notifications/styles.css';
-import { createTheme, MantineProvider } from '@mantine/core';
-import { Notifications } from '@mantine/notifications';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "./styles/global.css";
+import { App } from "./App";
 
-const client=new QueryClient({defaultOptions:{mutations:{retry:false,gcTime:0},queries:{gcTime:0}}})
-const theme = createTheme({
-  /** Put your mantine theme override here */
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing #root element");
+
+const client = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, gcTime: 0, networkMode: "always" },
+    mutations: { retry: false, networkMode: "always", gcTime: 0 },
+  },
 });
 
-createRoot(document.getElementById('root')!).render(
+createRoot(root).render(
   <StrictMode>
-    <MantineProvider theme={theme}>
-      <Notifications position="top-right"/>
-      <QueryClientProvider client={client}><App /></QueryClientProvider>
-    </MantineProvider>
+    <QueryClientProvider client={client}>
+      <App />
+    </QueryClientProvider>
   </StrictMode>,
-)
+);

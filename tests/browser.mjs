@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -47,8 +48,9 @@ try {
     page.getByRole("button", { name, exact: true }).click();
   let rows = [],
     fail = true;
-  await page.routeWebSocket("**/*", socket => {
-    if (new URL(socket.url()).host !== new URL(origin).host) errors.push("Unexpected external websocket");
+  await page.routeWebSocket("**/*", (socket) => {
+    if (new URL(socket.url()).host !== new URL(origin).host)
+      errors.push("Unexpected external websocket");
   });
   await page.clock.install();
   await page.route("**/*", async (route) => {
@@ -62,7 +64,10 @@ try {
     };
     if (request.method() === "OPTIONS")
       return route.fulfill({ headers, status: 204 });
-    if (url.origin !== "https://api.vincentkle.com" || !url.pathname.startsWith("/sandyscan/"))
+    if (
+      url.origin !== "https://api.vincentkle.com" ||
+      !url.pathname.startsWith("/sandyscan/")
+    )
       return route.abort();
     assert.equal(
       request.headers().authorization,
@@ -104,6 +109,21 @@ try {
   });
   await page.goto(origin);
   await page.getByText("Sign In for your codes...").waitFor();
+  const title = page.getByRole("heading", {
+    name: "Sandy Scan",
+    includeHidden: true,
+  });
+  await title.waitFor({ state: "visible" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await title.waitFor({ state: "hidden" });
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  await click("Sign In");
+  await page.getByRole("dialog").getByText("Save your codes!").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.evaluate(
     (s) => localStorage.setItem("sandyscan-auth", JSON.stringify(s)),
     session,
@@ -114,29 +134,140 @@ try {
   await click("Retry loading codes");
   await page.getByText("No codes found").waitFor();
   // An edit from another device appears on the next foreground poll.
-  rows = [{ id, name: "Remote update", link: "https://example.org", color: "blue", notes: "" }];
+  rows = [
+    {
+      id,
+      name: "Remote update",
+      link: "https://example.org",
+      color: "blue",
+      notes: "",
+    },
+  ];
   await page.clock.fastForward(30_001);
   await page.getByText("Remote update", { exact: true }).waitFor();
   rows = [];
   await page.clock.fastForward(30_001);
   await page.getByText("No codes found").waitFor();
   await click("Add Code");
+  assert.ok(await page.locator('input[type="file"]').isHidden());
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => {
+          throw new Error("Denied");
+        },
+      },
+    });
+  });
+  await click("Scan");
+  await page.getByText(/Camera unavailable/).waitFor();
+  await click("Close camera");
+  await page.evaluate(() => {
+    window.streams = [];
+    navigator.mediaDevices.getUserMedia = async () => {
+      const stream = document.createElement("canvas").captureStream();
+      window.streams.push(stream);
+      return stream;
+    };
+  });
+  await click("Scan");
+  await page.waitForFunction(() => document.querySelector("video")?.srcObject);
+  await page.getByRole("slider").press("End");
+  assert.equal(
+    await page.locator("video").evaluate((v) => v.style.transform),
+    "scale(5)",
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(
+    () => window.streams.length > 0 && window.streams.every((s) => !s.active),
+  );
   await click("Generate");
   await page.getByPlaceholder("link").fill("https://example.org");
   await page.getByRole("dialog").getByText("Generate").click();
   await page.getByPlaceholder("name").fill("Trip");
   await page.getByPlaceholder("notes").fill("note");
+  fail = true;
+  await click("Save Code");
+  await page.getByText("Please try again", { exact: true }).waitFor();
+  assert.equal(await page.getByPlaceholder("name").inputValue(), "Trip");
+  fail = false;
   await click("Save Code");
   await page.getByText("Trip", { exact: true }).click();
+  assert.equal(
+    await page.getByRole("link", { name: "Open" }).getAttribute("href"),
+    "https://example.org/",
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (value) => {
+          window.copied = value;
+        },
+      },
+    });
+    navigator.share = async (payload) => {
+      window.shared = payload;
+    };
+  });
+  await click("Copy");
+  await page.getByText("Copied", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.copied), "https://example.org");
+  await click("View code");
+  await click("Share");
+  assert.equal(
+    await page.evaluate(() => window.shared.url),
+    "https://example.org/",
+  );
+  const downloading = page.waitForEvent("download");
+  await click("Save");
+  const download = await downloading;
+  assert.equal(download.suggestedFilename(), "qr-code.png");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    window.copied = null;
+  });
+  const chooser = page.waitForEvent("filechooser");
+  await click("Upload");
+  await (
+    await chooser
+  ).setFiles({
+    name: "qr-code.png",
+    mimeType: "image/png",
+    buffer: await readFile(await download.path()),
+  });
+  await page.getByRole("button", { name: "Clear", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Copy", exact: true }).first().click();
+  assert.equal(await page.evaluate(() => window.copied), "https://example.org");
+  await click("Clear");
+  await page.getByPlaceholder("search").fill("no match");
+  await page.getByText("No codes found").waitFor();
+  await click("blue");
+  await page.getByText("Trip", { exact: true }).waitFor();
+  await click("blue");
+  await page.getByPlaceholder("search").fill("tR");
+  await page.getByText("Trip", { exact: true }).waitFor();
+  await page.getByPlaceholder("search").fill("");
   await click("Edit code");
   await page.getByPlaceholder("name").fill("Train");
   await click("Update");
   await page.getByText("Train", { exact: true }).waitFor();
   await click("Delete code");
+  await click("Back");
+  assert.equal(rows.length, 1);
+  await click("Delete code");
   await page.getByRole("dialog").getByText("Delete", { exact: true }).click();
   await page.getByText("No codes found").waitFor();
   assert.equal(rows.length, 0);
-  rows = [{ id, name: "Trip", link: "https://example.org", color: "blue", notes: "note" }];
+  rows = [
+    {
+      id,
+      name: "Trip",
+      link: "https://example.org",
+      color: "blue",
+      notes: "note",
+    },
+  ];
   await page.clock.fastForward(30_001);
   await page.getByText("Trip", { exact: true }).waitFor();
   await page.evaluate(() => {
@@ -146,11 +277,21 @@ try {
   });
   await page.getByText("Sign In for your codes...").waitFor();
   assert.equal(await page.getByText("Trip", { exact: true }).count(), 0);
+  assert.equal(await page.locator("header").count(), 1);
+  assert.equal(await page.locator("main").count(), 1);
   const authorize = "https://api.vincentkle.com/auth/v1/authorize";
-  await page.route(authorize + "**", route => route.fulfill({ status: 200, body: "Google sign-in" }));
-  const request = page.waitForRequest(authorize + "**");
-  await page.evaluate(async () => (await import("/src/auth.ts")).signIn());
-  const url = new URL((await request).url());
+  await page.route(authorize + "**", (route) =>
+    route.fulfill({ status: 200, body: "Google sign-in" }),
+  );
+  await click("Sign In");
+  const [request] = await Promise.all([
+    page.waitForRequest(authorize + "**"),
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Sign In", exact: true })
+      .click(),
+  ]);
+  const url = new URL(request.url());
   assert.equal(url.searchParams.get("redirect_to"), origin + "/");
   assert.equal(url.searchParams.get("provider"), "google");
   assert.equal(url.searchParams.get("code_challenge_method"), "s256");

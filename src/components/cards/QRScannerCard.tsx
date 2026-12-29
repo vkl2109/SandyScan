@@ -1,152 +1,85 @@
-import { 
-    ActionIcon,
-    Button,
-    Card,
-    Divider,
-    FileButton,
-    Stack,
-    Title,
-    Transition,
-} from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
-import { 
-    IconCamera, 
-    IconRefreshDot, 
-    IconUpload 
-} from "@tabler/icons-react";
+import { useRef, useState } from "react";
+import { IconCamera, IconRefreshDot, IconUpload } from "@tabler/icons-react";
 import { ScannerModal } from "../modals/ScannerModal";
-import { Html5Qrcode, Html5QrcodeResult } from "html5-qrcode";
-import { notifications } from '@mantine/notifications';
-import { useOpenScanStore, useQRStore } from "../../zustand";
-import { useEffect, useState } from "react";
 import { GenerateModal } from "../modals/GenerateModal";
+import styles from "./Scanner.module.css";
 
-export function QRScannerCard () {
-
-    const [opened, { open, close }] = useDisclosure(false);
-    const [ openedGenerate, {open: openGenerate, close: closeGenerate }] = useDisclosure(false)
-    const setLink = useQRStore((state) => state.setLink)
-    const toggle = useOpenScanStore((state) => state.toggle)
-
-    const checkFile = async (newFile: File | null) => {
-        if (newFile) {
-            try {
-                const scanner = new Html5Qrcode("qr-reader");
-                const result: Html5QrcodeResult = await scanner.scanFileV2(newFile, false);
-                setLink(result.decodedText)
-            } catch (e) {
-                console.log(e)
-                notifications.show({
-                    title: 'Error',
-                    message: 'Code Not Found'
-                })
-            }
-        }
+export function QRScannerCard({
+  onRead,
+  collapse,
+}: {
+  onRead: (value: string) => void;
+  collapse: () => void;
+}) {
+  const [mode, setMode] = useState<"scan" | "generate">();
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const close = () => setMode(undefined);
+  async function upload(file: File) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { Html5Qrcode } = await import("html5-qrcode");
+      if (!input.current) return;
+      const result = await new Html5Qrcode("file-reader").scanFileV2(
+        file,
+        false,
+      );
+      if (input.current) onRead(result.decodedText);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
     }
-
-    const [ openedTransition, setOpenedTransition ] = useState(false)
-
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setOpenedTransition(true)
-        }, 0)
-        return () => clearTimeout(timer);
-    },[])
-
-    return(
-        <Transition
-            mounted={openedTransition}
-            transition="slide-down"
-            duration={400}
-            timingFunction="ease"
-            exitDelay={300}
-            >
-            
-            {(styles) => 
-        <Card 
-            shadow="sm" 
-            px="xl" 
-            pt="xl"
-            radius="xl"
-            w="100%"
-            style={styles}
-            >
-            <Stack w="100%" justify="center" align="center">
-                <Button
-                    mx="lg"
-                    radius="xl"
-                    variant="outline"
-                    pb="100%"
-                    pos="relative"
-                    w={"100%"}
-                    onClick={open}
-                    >
-                    <Stack
-                        pos="absolute"
-                        top={0}
-                        bottom={0}
-                        left={0}
-                        right={0}
-                        justify="center"
-                        align="center"
-                        >
-                        <IconCamera size={75}/>
-                        <Title>Scan</Title>
-                    </Stack>
-                </Button>
-                <Divider label="or" w="100%" />
-                <FileButton
-                    onChange={checkFile} 
-                    accept="image/png,image/jpeg"
-                    >
-                    {(props) => 
-                    <Button
-                        leftSection={<IconUpload />}
-                        fullWidth
-                        size="xl"
-                        radius="lg"
-                        variant="outline"
-                        {...props}
-                        >
-                        Upload
-                    </Button>}
-                </FileButton>
-                <Button
-                    fullWidth
-                    radius="lg"
-                    variant="light"
-                    size="xl"
-                    leftSection={<IconRefreshDot />}
-                    onClick={openGenerate}
-                    >
-                    Generate
-                </Button>
-                <ActionIcon 
-                    variant="transparent"
-                    onClick={toggle}
-                    w="25%"
-                    >
-                    <Divider 
-                        w="100%"
-                        c="blue"
-                        size="xl"
-                        />
-                </ActionIcon>
-                <div 
-                    id="qr-reader" 
-                    style={{ display: 'none' }} 
-                    />
-                <ScannerModal
-                    opened={opened}
-                    close={close}
-                    />
-                <GenerateModal
-                    opened={openedGenerate}
-                    close={closeGenerate}
-                    />
-            </Stack>
-        </Card>
-        }
-    </Transition>
-    )
+  }
+  return (
+    <section className={"card stack " + styles.options}>
+      <button
+        className={"btn outline " + styles.scan}
+        disabled={busy}
+        onClick={() => setMode("scan")}
+      >
+        <IconCamera size={75} />
+        <span>Scan</span>
+      </button>
+      <div className="divider">or</div>
+      <input
+        type="file"
+        ref={input}
+        hidden
+        accept="image/png,image/jpeg"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void upload(file);
+        }}
+      />
+      <button
+        className="btn xl outline"
+        disabled={busy}
+        onClick={() => input.current?.click()}
+      >
+        <IconUpload />
+        Upload
+      </button>
+      {failed && <span role="alert">Code Not Found</span>}
+      <button
+        className="btn xl"
+        disabled={busy}
+        onClick={() => setMode("generate")}
+      >
+        <IconRefreshDot />
+        Generate
+      </button>
+      <button
+        className={styles.collapse}
+        aria-label="Close scanner options"
+        onClick={collapse}
+      />
+      <div id="file-reader" hidden />
+      {mode === "scan" && <ScannerModal close={close} onRead={onRead} />}
+      {mode === "generate" && <GenerateModal close={close} onRead={onRead} />}
+    </section>
+  );
 }

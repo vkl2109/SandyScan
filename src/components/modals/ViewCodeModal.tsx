@@ -1,116 +1,59 @@
-import { Button, Group, Modal, Stack } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
+import { useState, useRef } from "react";
 import { IconDownload, IconShare2 } from "@tabler/icons-react";
 import QRCode from "react-qr-code";
-import { toPng } from 'html-to-image';
-import { useRef } from "react";
-
-interface ViewCodeModalProps {
-    opened: boolean;
-    close: () => void;
-    name: string;
-    link: string;
-}
-
-export function ViewCodeModal({opened, close, name, link}: ViewCodeModalProps) {
-    const qrRef = useRef(null);
-
-    const handleShare = async () => {
-        try {
-            const shareLink: ShareData = {
-                title: name,
-                url: link,
-            }
-            if (navigator.share) {
-                await navigator.share(shareLink)
-            } else {
-                notifications.show({
-                    title: 'Sorry',
-                    message: 'Sharing Unavailable'
-                })
-            }
-        } catch (e) {
-            console.log(e)
-        }
+import { Dialog } from "../Dialog";
+import { webUrl } from "../utility/webUrl";
+export function ViewCodeModal({
+  link,
+  name,
+  close,
+}: {
+  link: string;
+  name: string;
+  close: () => void;
+}) {
+  const qr = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState("");
+  async function share() {
+    const url = webUrl(link);
+    try {
+      await navigator.share({
+        title: name,
+        ...(url ? { url } : { text: link }),
+      });
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError"))
+        setError("Sharing Unavailable");
     }
-
-    const handleDownload = async () => {
-        try {
-            if (qrRef.current) {
-                const dataUrl = await toPng(qrRef.current);
-                const link = document.createElement('a');
-                link.href = dataUrl;
-                link.download = 'qr-code.png';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            }
-        } catch (e) {
-            console.log(e)
-            notifications.show({
-                title: 'Error',
-                message: 'Download Failure'
-            })
-        }
+  }
+  async function download() {
+    if (!qr.current) return;
+    try {
+      const { toPng } = await import("html-to-image");
+      const a = document.createElement("a");
+      a.href = await toPng(qr.current, { backgroundColor: "white" });
+      a.download = "qr-code.png";
+      a.click();
+    } catch {
+      setError("Download Failure");
     }
-
-    return(
-        <Modal
-            opened={opened}
-            onClose={close}
-            centered
-            radius="xs"
-            withCloseButton={false}
-            transitionProps={{ transition: 'fade', duration: 200 }}
-            >
-            <Stack
-                justify="center"
-                align="center"
-                w="100%"
-                >
-                <div ref={qrRef}
-                    style={{ 
-                        height: "auto", 
-                        maxWidth: "100%", 
-                        width: "100%" 
-                    }}
-                    >
-                    <QRCode
-                        value={link}
-                        style={{ 
-                            height: "auto", 
-                            maxWidth: "100%", 
-                            width: "100%" 
-                        }}
-                        />
-                </div>
-                <Group
-                    w="100%"
-                    justify="space-between"
-                    align="center"
-                    >
-                    <Button
-                        variant="light"
-                        size="lg"
-                        radius="xl"
-                        w="45%"
-                        leftSection={<IconShare2 />}
-                        onClick={handleShare}
-                        >
-                        Share
-                    </Button>
-                    <Button
-                        variant="light"
-                        size="lg"
-                        radius="xl"
-                        w="45%"
-                        rightSection={<IconDownload />}
-                        onClick={handleDownload}
-                        >
-                        Save
-                    </Button>
-                </Group>
-            </Stack>
-        </Modal>
-    )
+  }
+  return (
+    <Dialog label={name} close={close} className="view">
+      <div ref={qr} className="qr">
+        <QRCode className="qr" value={link} />
+      </div>
+      {error && <span role="alert">{error}</span>}
+      <div className="row pair">
+        <button className="btn" onClick={share}>
+          <IconShare2 />
+          Share
+        </button>
+        <button className="btn" onClick={download}>
+          Save
+          <IconDownload />
+        </button>
+      </div>
+    </Dialog>
+  );
 }
