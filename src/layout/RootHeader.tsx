@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { IconUserCircle } from "@tabler/icons-react";
 import { auth, signIn } from "../auth";
 import { Dialog } from "../components/Dialog";
-import { GoogleIcon } from "../components/utility/GoogleIcon";
 import styles from "./RootHeader.module.css";
 
 export function RootHeader({
@@ -106,7 +105,6 @@ export function RootHeader({
           {open && (
             <Dialog label="Sign in" close={() => setOpen(false)}>
               <button className="btn xl" onClick={authenticate}>
-                <GoogleIcon size={40} />
                 Sign In
               </button>
               <strong>Save your codes!</strong>
