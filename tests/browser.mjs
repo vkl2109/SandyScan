@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -40,7 +41,8 @@ try {
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
   });
-  page = await browser.newPage({ serviceWorkers: "block" });
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  page = await context.newPage();
   page.setDefaultTimeout(12000);
   page.on("pageerror", (err) => errors.push(String(err)));
   const find = (s) => page.locator(s);
@@ -124,12 +126,70 @@ try {
   await page.getByRole("dialog").getByText("Save your codes!").waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
-  await page.evaluate(
-    (s) => localStorage.setItem("sandyscan-auth", JSON.stringify(s)),
-    session,
+  const client = "17d3cc7e-06e8-4a8b-8917-7a736d816c15";
+  const authorize = "https://auth.vincentkle.com/authorize";
+  await page.route(authorize + "**", (route) =>
+    route.fulfill({ body: "Consent" }),
   );
-  await page.reload();
+  async function begin() {
+    await click("Sign In");
+    const [request] = await Promise.all([
+      page.waitForRequest(authorize + "**"),
+      page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Sign In", exact: true })
+        .click(),
+    ]);
+    await page.waitForURL(authorize + "**");
+    const params = new URL(request.url()).searchParams;
+    assert.equal(params.get("redirect_uri"), origin + "/");
+    assert.equal(params.get("client_id"), client);
+    assert.equal(params.get("code_challenge_method"), "S256");
+    assert.ok(params.get("state") && params.get("nonce"));
+    return params;
+  }
+  let grants = 0;
+  const params = await begin();
+  await page.route("https://auth.vincentkle.com/token", async (route) => {
+    const body = new URLSearchParams(route.request().postData());
+    assert.equal(body.get("client_id"), client);
+    assert.equal(body.has("client_secret"), false);
+    const headers = { "access-control-allow-origin": origin };
+    grants++;
+    if (body.get("grant_type") === "refresh_token") {
+      assert.equal(body.get("refresh_token"), "fixture");
+      return route.fulfill({
+        headers,
+        json: { ...session, expires_in: 3600, refresh_token: "rotated" },
+      });
+    }
+    assert.equal(body.get("code"), "fixture");
+    assert.equal(
+      createHash("sha256")
+        .update(body.get("code_verifier"))
+        .digest("base64url"),
+      params.get("code_challenge"),
+    );
+    const part = (obj) =>
+      Buffer.from(JSON.stringify(obj)).toString("base64url");
+    const claims = {
+      sub: id,
+      aud: client,
+      nonce: params.get("nonce"),
+      exp,
+      iat: exp - 3600,
+      iss: "https://qpygzecioddopfvegved.supabase.co/auth/v1",
+    };
+    const id_token = part({ alg: "ES256" }) + "." + part(claims) + ".YWJj";
+    return route.fulfill({
+      headers,
+      json: { ...session, id_token, expires_in: 30 },
+    });
+  });
+  await page.goto(origin + "/?code=fixture&state=" + params.get("state"));
   await page.getByText("Retry loading codes").waitFor();
+  assert.equal(grants, 2);
+  assert.equal(page.url(), origin + "/");
   fail = false;
   await click("Retry loading codes");
   await page.getByText("No codes found").waitFor();
@@ -270,32 +330,27 @@ try {
   ];
   await page.clock.fastForward(30_001);
   await page.getByText("Trip", { exact: true }).waitFor();
-  await page.evaluate(() => {
-    const channel = new BroadcastChannel("sandyscan-auth");
-    channel.postMessage({ event: "SIGNED_OUT", session: null });
-    channel.close();
-  });
+  const other = await page.context().newPage();
+  await other.route("**/*", (r) =>
+    new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
+  );
+  await other.goto(origin);
+  await other.evaluate(() => localStorage.removeItem("sandyscan-auth"));
+  await other.close();
   await page.getByText("Sign In for your codes...").waitFor();
   assert.equal(await page.getByText("Trip", { exact: true }).count(), 0);
   assert.equal(await page.locator("header").count(), 1);
   assert.equal(await page.locator("main").count(), 1);
-  const authorize = "https://api.vincentkle.com/auth/v1/authorize";
-  await page.route(authorize + "**", (route) =>
-    route.fulfill({ status: 200, body: "Google sign-in" }),
+  await begin();
+  await page.goto(origin + "/?code=fixture&state=unrelated");
+  await page.getByText(/Sign-in was cancelled/).waitFor();
+  assert.equal(grants, 2);
+  const denied = await begin();
+  await page.goto(
+    origin + "/?error=access_denied&state=" + denied.get("state"),
   );
-  await click("Sign In");
-  const [request] = await Promise.all([
-    page.waitForRequest(authorize + "**"),
-    page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Sign In", exact: true })
-      .click(),
-  ]);
-  const url = new URL(request.url());
-  assert.equal(url.searchParams.get("redirect_to"), origin + "/");
-  assert.equal(url.searchParams.get("provider"), "google");
-  assert.equal(url.searchParams.get("code_challenge_method"), "s256");
-  assert.ok(url.searchParams.get("code_challenge"));
+  await page.getByText(/Sign-in was cancelled/).waitFor();
+  assert.equal(grants, 2);
   assert.deepEqual(seen, endpoints);
   assert.deepEqual(errors, []);
   console.log("Browser coverage", JSON.stringify([...seen].sort()));

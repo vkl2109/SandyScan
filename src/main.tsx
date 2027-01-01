@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/global.css";
+import { ready } from "./auth";
 import { App } from "./App";
 
 const root = document.getElementById("root");
@@ -14,10 +15,17 @@ const client = new QueryClient({
   },
 });
 
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={client}>
-      <App />
-    </QueryClientProvider>
-  </StrictMode>,
+void ready.then((ok) =>
+  createRoot(root).render(
+    <StrictMode>
+      <QueryClientProvider client={client}>
+        {!ok && (
+          <p role="alert">
+            Sign-in was cancelled or expired. Please sign in again.
+          </p>
+        )}
+        <App />
+      </QueryClientProvider>
+    </StrictMode>,
+  ),
 );

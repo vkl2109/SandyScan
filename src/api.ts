@@ -7,9 +7,8 @@ export function clientFor(uid: string) {
     fetch: async (request) => {
       const {
         data: { session },
-        error,
       } = await auth.getSession();
-      if (error || !session || session.user.id !== uid)
+      if (!session || session.user.id !== uid)
         throw Error("Session changed");
       const headers = new Headers(request.headers);
       headers.set("Authorization", "Bearer " + session.access_token);

@@ -37,8 +37,7 @@ export function RootHeader({
     setFailed(false);
     try {
       if (account.uid) {
-        const { error } = await auth.signOut({ scope: "local" });
-        if (error) throw error;
+        await auth.signOut();
       } else await signIn();
       setOpen(false);
     } catch {
