@@ -122,23 +122,15 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth),
     390,
   );
-  await click("Sign In");
-  await page.getByRole("dialog").getByText("Save your codes!").waitFor();
-  await page.keyboard.press("Escape");
-  await page.getByRole("dialog").waitFor({ state: "hidden" });
   const client = "17d3cc7e-06e8-4a8b-8917-7a736d816c15";
-  const authorize = "https://auth.vincentkle.com/authorize";
+  const authorize = "https://auth.vincentkle.com/login";
   await page.route(authorize + "**", (route) =>
     route.fulfill({ body: "Consent" }),
   );
   async function begin() {
-    await click("Sign In");
     const [request] = await Promise.all([
       page.waitForRequest(authorize + "**"),
-      page
-        .getByRole("dialog")
-        .getByRole("button", { name: "Sign In", exact: true })
-        .click(),
+      click("Sign In"),
     ]);
     await page.waitForURL(authorize + "**");
     const params = new URL(request.url()).searchParams;
@@ -190,6 +182,9 @@ try {
   await page.getByText("Retry loading codes").waitFor();
   assert.equal(grants, 2);
   assert.equal(page.url(), origin + "/");
+  await click("Account");
+  await find('a[href="https://auth.vincentkle.com/account"]').waitFor();
+  await page.mouse.click(4,300);
   fail = false;
   await click("Retry loading codes");
   await page.getByText("No codes found").waitFor();

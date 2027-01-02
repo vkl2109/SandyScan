@@ -41,7 +41,7 @@ export async function signIn() {
     pending,
     JSON.stringify({ verifier, state, nonce, at: Date.now() }),
   );
-  location.assign(host + "/authorize?" + params);
+  location.assign(host + "/login?" + params);
 }
 
 function read(): Session | null {

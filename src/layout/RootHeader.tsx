@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { IconUserCircle } from "@tabler/icons-react";
 import { auth, signIn } from "../auth";
-import { Dialog } from "../components/Dialog";
 import styles from "./RootHeader.module.css";
 
 export function RootHeader({
@@ -89,6 +88,7 @@ export function RootHeader({
             <div className={"stack " + styles.menu}>
               <div className={styles.avatar}>{avatar}</div>
               {account.name}
+              <a href="https://auth.vincentkle.com/account" target="_blank" rel="noopener noreferrer">Manage account</a>
               <hr />
               {error}
               <button className="btn xl" onClick={authenticate}>
@@ -99,18 +99,8 @@ export function RootHeader({
         </div>
       ) : (
         <>
-          <button className="btn xl" onClick={() => setOpen(true)}>
-            Sign In
-          </button>
-          {open && (
-            <Dialog label="Sign in" close={() => setOpen(false)}>
-              <button className="btn xl" onClick={authenticate}>
-                Sign In
-              </button>
-              <strong>Save your codes!</strong>
-              {error}
-            </Dialog>
-          )}
+          <button className="btn xl" onClick={authenticate}>Sign In</button>
+          {error}
         </>
       )}
     </header>
